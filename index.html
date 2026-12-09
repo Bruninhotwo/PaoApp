@@ -219,7 +219,7 @@ pre.sum{background:var(--bg);border-radius:12px;padding:12px;font:14px/1.5 ui-mo
 <script>
 (function(){
 'use strict';
-var APP_V='2.2', APP_D='08/12/2026';
+var APP_V='2.3', APP_D='08/12/2026';
 var KEY='diario-motorista-v1', CUT=5, H=36e5, DAY=864e5, MIN5=5*60000;
 var DAYRE=/^\d{4}-\d{2}-\d{2}$/;
 var $=function(s,r){return (r||document).querySelector(s);};
@@ -340,7 +340,7 @@ function dayStats(k,now){
   var act=!!(S.active&&keyOf(S.active.start)===k);
   if(act)ms+=Math.max(0,now-S.active.start);
   var gross=sum(d.earnings),spent=sum(d.expenses),net=gross-spent,ok=ms>=MIN5,hrs=ms/H,km=d.km||0;
-  return {ms:ms,hrs:hrs,gross:gross,spent:spent,net:net,km:km,pkNet:km>0?net/km:null,cpk:km>0?spent/km:null,phNet:ok?net/hrs:null,phGross:ok?gross/hrs:null,n:d.shifts.length+(act?1:0),active:act,has:hasData(d)||act};
+  return {ms:ms,hrs:hrs,gross:gross,spent:spent,net:net,km:km,pkNet:km>0?net/km:null,cpk:km>0?spent/km:null,ph:ok?gross/hrs:null,n:d.shifts.length+(act?1:0),active:act,has:hasData(d)||act};
 }
 function monthData(ym){
   var p=ym.split('-').map(Number),n=new Date(p[0],p[1],0).getDate(),now=Date.now();
@@ -351,7 +351,7 @@ function monthData(ym){
     if(st.ms>0||st.gross>0)tot.days++;
     (S.days[k]||EMPTY).expenses.forEach(function(e){cats[e.cat]=(cats[e.cat]||0)+e.amount;});
   }
-  tot.ph=tot.ms>=MIN5?tot.net/(tot.ms/H):null;
+  tot.ph=tot.ms>=MIN5?tot.gross/(tot.ms/H):null;
   tot.pk=tot.km>0?tot.net/tot.km:null;tot.cpk=tot.km>0?tot.spent/tot.km:null;
   return {rows:rows,tot:tot,cats:cats,n:n};
 }
@@ -397,7 +397,7 @@ function renderHoje(){
     h+='<section class="card idle"><div class="bb">'+bread(56)+'</div><h2>'+(isToday?'Bora rodar, '+esc(S.cfg.name||'motorista')+'?':'Nenhum turno rodando')+'</h2><p class="sub">'+(isToday?'Toque para começar a contar suas horas.':'Você pode adicionar turnos manualmente.')+'</p>'+(isToday?'<button class="btn big primary" data-act="startShift">Iniciar turno</button>':'')+'<button class="link" data-act="addShift">Adicionar turno manualmente</button></section>';
   }
   h+='<section class="hero2'+(goal>0?' wr':'')+'">'+bread(170,'wm')+(goal>0?'<div class="ringw"><svg viewBox="0 0 76 76" aria-hidden="true"><circle class="rt" cx="38" cy="38" r="30" fill="none" stroke-width="8"/><circle class="ra" id="ringArc" cx="38" cy="38" r="30" fill="none" stroke-width="8" stroke-dasharray="188.5" stroke-dashoffset="188.5"/></svg><b id="ringTxt">0%</b></div>':'')+
-    '<div class="l">Valor da hora · líquido</div><div class="big" id="eNet">—</div><div class="l" id="eGross"></div>'+
+    '<div class="l">Valor da hora</div><div class="big" id="eNet">—</div><div class="l" id="eGross"></div>'+
     '<div class="tiles">'+tile('up','Ganhou','eG')+tile('down','Gastou','eS')+tile('trend','Lucro','eL')+tile('clock','Horas','eH')+tile('road','Km rodados','eKm')+tile('gauge','Lucro por km','ePK')+'</div>'+(goal>0?'<div class="l goal" id="eGoal"></div>':'')+'</section>';
   h+='<div class="qa3"><button class="qb" data-act="addEarn"><span class="qi earn">'+ico('up')+'</span>Ganho</button><button class="qb" data-act="addExp"><span class="qi exp">'+ico('down')+'</span>Gasto</button><button class="qb" data-act="addKm"><span class="qi km">'+ico('road')+'</span>Km</button></div>';
   h+='<div class="h3">Ganhos ao longo do dia</div><section class="card"><div class="chart" id="dayLine"></div></section>';
@@ -409,7 +409,7 @@ function renderHoje(){
   var now=Date.now();
   shifts.forEach(function(s){
     var live=s.end==null,end=live?now:s.end,len=end-s.start,g=earnIn(d,s.start,end),ph=len>=MIN5&&g>0?g/(len/H):null;
-    h+='<button class="row" data-act="editShift" data-id="'+esc(s.id)+'"><span class="ei">'+ico('clock')+'</span><div class="m"><b>'+hhmm(s.start)+' → '+(live?'agora':hhmm(s.end))+'</b><span'+(live?' id="lvS"':'')+'>'+dur(len)+' · ganhou '+money(g)+'</span></div><div class="v"'+(live?' id="lvV"':'')+'>'+(ph==null?'—':money(ph)+'/h')+'<small>bruto</small></div></button>';
+    h+='<button class="row" data-act="editShift" data-id="'+esc(s.id)+'"><span class="ei">'+ico('clock')+'</span><div class="m"><b>'+hhmm(s.start)+' → '+(live?'agora':hhmm(s.end))+'</b><span'+(live?' id="lvS"':'')+'>'+dur(len)+' · ganhou '+money(g)+'</span></div><div class="v"'+(live?' id="lvV"':'')+'>'+(ph==null?'—':money(ph)+'/h')+'<small>por hora</small></div></button>';
   });
   var ent=d.earnings.map(function(e){return {t:e.t,id:e.id,type:'earn',label:e.src,note:e.note,amount:e.amount};}).concat(d.expenses.map(function(e){return {t:e.t,id:e.id,type:'exp',label:e.cat,note:e.note,amount:-e.amount};}));
   ent.sort(function(a,b){return b.t-a.t;});
@@ -425,8 +425,8 @@ function fillLive(){
   if(view!=='hoje')return;
   var now=Date.now(),st=dayStats(viewKey,now),set=function(id,t){var e=$('#'+id);if(e)e.textContent=t;};
   var e=$('#eNet');
-  if(e)e.innerHTML=st.phNet==null?'—':esc(money(st.phNet))+'<small>/h</small>';
-  set('eGross',st.phNet==null?'Aparece depois de 5 minutos de turno':'Bruto: '+money(st.phGross)+'/h (antes dos gastos)');
+  if(e)e.innerHTML=st.ph==null?'—':esc(money(st.ph))+'<small>/h</small>';
+  set('eGross',st.ph==null?'Aparece depois de 5 minutos de turno':'Só os ganhos entram aqui; gastos descontam do lucro');
   set('eG',money(st.gross));set('eS',money(st.spent));set('eL',money(st.net));set('eH',dur(st.ms));
   set('eKm',st.km>0?kmf(st.km):'—');set('ePK',st.pkNet==null?'—':money(st.pkNet)+'/km');
   if(S.active){
@@ -541,7 +541,7 @@ function renderPainel(){
   var md=monthData(monthKey),t=md.tot;
   var h=monthNav();
   h+='<section class="hero2">'+bread(170,'wm')+'<div class="l">Lucro do mês</div><div class="big">'+esc(money(t.net))+'</div><div class="l">Ganhou '+esc(money(t.gross))+' − gastou '+esc(money(t.spent))+'</div><div class="tiles">'+
-    tileV('clock','Horas trabalhadas',esc(dur(t.ms)))+tileV('gauge','Valor da hora (líq.)',t.ph==null?'—':esc(money(t.ph)))+tileV('cal','Dias trabalhados',String(t.days))+tileV('trend','Lucro por dia',t.days?esc(money(t.net/t.days)):'—')+tileV('road','Km rodados',t.km>0?esc(kmf(t.km)):'—')+tileV('gauge','Lucro por km',t.pk==null?'—':esc(money(t.pk)))+'</div></section>';
+    tileV('clock','Horas trabalhadas',esc(dur(t.ms)))+tileV('gauge','Valor da hora',t.ph==null?'—':esc(money(t.ph)))+tileV('cal','Dias trabalhados',String(t.days))+tileV('trend','Lucro por dia',t.days?esc(money(t.net/t.days)):'—')+tileV('road','Km rodados',t.km>0?esc(kmf(t.km)):'—')+tileV('gauge','Lucro por km',t.pk==null?'—':esc(money(t.pk)))+'</div></section>';
   h+='<section class="card"><h3>Calendário do mês</h3><div id="c0"></div></section>';
   h+='<section class="card"><h3>Horas trabalhadas por dia</h3><div class="chart" id="c1"></div></section>';
   h+='<section class="card"><h3>Lucro por dia (R$)</h3><div class="chart" id="c2"></div></section>';
@@ -570,7 +570,7 @@ function renderDias(){
   if(!list.length)h+='<p class="empty">Nenhum registro neste mês.</p>';
   list.forEach(function(r){
     var s=r.st,dt=dateOfKey(r.k);
-    h+='<button class="row" data-act="openDay" data-k="'+r.k+'"><span class="badge"><small>'+esc(fWd.format(dt).replace('.',''))+'</small><b>'+r.i+'</b></span><div class="m"><b>'+esc(money(s.net))+'</b><span class="w">'+esc(dur(s.ms))+' · '+s.n+(s.n===1?' turno':' turnos')+(s.km>0?' · '+esc(kmf(s.km)):'')+'</span><span class="w">ganhou '+esc(money(s.gross))+' · gastou '+esc(money(s.spent))+'</span></div><div class="v">'+(s.phNet==null?'—':esc(money(s.phNet))+'/h')+'<small>líquido</small></div></button>';
+    h+='<button class="row" data-act="openDay" data-k="'+r.k+'"><span class="badge"><small>'+esc(fWd.format(dt).replace('.',''))+'</small><b>'+r.i+'</b></span><div class="m"><b>'+esc(money(s.net))+'</b><span class="w">'+esc(dur(s.ms))+' · '+s.n+(s.n===1?' turno':' turnos')+(s.km>0?' · '+esc(kmf(s.km)):'')+'</span><span class="w">ganhou '+esc(money(s.gross))+' · gastou '+esc(money(s.spent))+'</span></div><div class="v">'+(s.ph==null?'—':esc(money(s.ph))+'/h')+'<small>por hora</small></div></button>';
   });
   return h;
 }
@@ -603,7 +603,7 @@ function renderAjustes(){
   '<label class="fld">Restaurar backup (cole aqui o texto copiado)<textarea id="bk" placeholder="Cole o backup"></textarea></label>'+
   '<button class="btn line" style="margin-top:10px" data-act="restore">Restaurar</button></section>'+
   '<section class="card"><h3>Apagar tudo</h3><p class="sub">Remove todos os turnos, ganhos, gastos e dados do carro. Não dá para desfazer.</p><button class="link danger" data-act="wipe">Apagar todos os dados</button></section>'+
-  '<p class="foot">O dia de trabalho vira às 5h da manhã: turnos e lançamentos da madrugada contam no dia anterior.</p>';
+  '<p class="foot">Valor da hora = ganhos ÷ horas trabalhadas. Os gastos descontam só do lucro, nunca do valor da hora.</p><p class="foot">O dia de trabalho vira às 5h da manhã: turnos e lançamentos da madrugada contam no dia anterior.</p>';
 }
 function syncExplain(){return sync==='cloud'?'Seus dados ficam salvos na sua conta e aparecem em qualquer aparelho onde você abrir o app logado.':'Seus dados estão salvos neste aparelho. Copie um backup de vez em quando para não perder nada.';}
 
@@ -708,7 +708,7 @@ function carSheet(item){
   (item?'<div style="text-align:center;margin-top:6px"><button type="button" class="link danger" data-act="delCar">Apagar item</button></div>':'')+'</form>');
 }
 function summaryText(k){
-  var st=dayStats(k,Date.now()),L=['Balanço de '+cap(fDay.format(dateOfKey(k))),'Ganhou: '+money(st.gross),'Gastou: '+money(st.spent),'Lucro: '+money(st.net),'Horas trabalhadas: '+dur(st.ms)+' ('+st.n+(st.n===1?' turno)':' turnos)'),'Valor da hora: '+(st.phNet==null?'—':money(st.phNet)+'/h líquido · '+money(st.phGross)+'/h bruto')];
+  var st=dayStats(k,Date.now()),L=['Balanço de '+cap(fDay.format(dateOfKey(k))),'Ganhou: '+money(st.gross),'Gastou: '+money(st.spent),'Lucro: '+money(st.net),'Horas trabalhadas: '+dur(st.ms)+' ('+st.n+(st.n===1?' turno)':' turnos)'),'Valor da hora: '+(st.ph==null?'—':money(st.ph)+'/h')];
   if(st.km>0)L.push('Km rodados: '+kmf(st.km)+' · lucro por km '+money(st.pkNet)+' · custo por km '+money(st.cpk));
   return L.join('\n');
 }
@@ -718,7 +718,7 @@ function balanceSheet(k){
   var cl=Object.keys(cats).sort(function(a,b){return cats[b]-cats[a];}).map(function(c){return '<div class="cr" style="margin:0 0 6px"><div>'+esc(c)+'</div><div class="cv">'+esc(money(cats[c]))+'</div></div>';}).join('');
   openSheet('<h2>Balanço do dia</h2><p class="sub">'+esc(cap(fDay.format(dateOfKey(k))))+'</p>'+
   (st.active?'<div class="warn">Você ainda está com um turno em andamento. <button class="link" data-act="endShiftBal">Encerrar turno agora</button></div>':'')+
-  '<div class="bal-hero"><span class="lab">Valor da hora · líquido</span><b>'+(st.phNet==null?'—':esc(money(st.phNet))+'<small style="font-size:20px;color:var(--ink2)">/h</small>')+'</b><span class="sub">'+(st.phGross==null?'':'bruto '+esc(money(st.phGross))+'/h')+'</span></div>'+
+  '<div class="bal-hero"><span class="lab">Valor da hora</span><b>'+(st.ph==null?'—':esc(money(st.ph))+'<small style="font-size:20px;color:var(--ink2)">/h</small>')+'</b><span class="sub">ganhos ÷ horas trabalhadas</span></div>'+
   '<div class="grid4"><div><span>Ganhou</span><b>'+esc(money(st.gross))+'</b></div><div><span>Gastou</span><b>'+esc(money(st.spent))+'</b></div><div><span>Lucro do dia</span><b>'+esc(money(st.net))+'</b></div><div><span>Horas trabalhadas</span><b>'+esc(dur(st.ms))+'</b><span>'+st.n+(st.n===1?' turno':' turnos')+'</span></div>'+
   (st.km>0?'<div><span>Km rodados</span><b>'+esc(kmf(st.km))+'</b></div><div><span>Lucro por km</span><b>'+esc(money(st.pkNet))+'</b><span>custo '+esc(money(st.cpk))+'/km</span></div>':'')+'</div>'+
   (g>0?'<p class="sub" style="margin-top:12px">Meta do dia '+esc(money(g))+': '+(st.net>=g?'batida, passou '+esc(money(st.net-g)):'faltaram '+esc(money(g-st.net)))+'.</p>':'')+
