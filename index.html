@@ -244,7 +244,7 @@ pre.sum{background:var(--bg);border-radius:12px;padding:12px;font:14px/1.5 ui-mo
 <script>
 (function(){
 'use strict';
-var APP_V='2.6', APP_D='09/12/2026';
+var APP_V='2.7', APP_D='09/12/2026';
 var KEY='diario-motorista-v1', CUT=5, H=36e5, DAY=864e5, MIN5=5*60000;
 var DAYRE=/^\d{4}-\d{2}-\d{2}$/;
 var $=function(s,r){return (r||document).querySelector(s);};
@@ -543,17 +543,20 @@ function catBars(host,cats){
   if(!rows.length){host.innerHTML='<p class="empty">Nenhum gasto lançado neste mês.</p>';return;}
   host.innerHTML=rows.map(function(r){var p=r.v/tot*100;return '<div class="cr"><div>'+esc(r.k)+'</div><div class="cv">'+esc(money(r.v))+' <small>'+Math.round(p)+'%</small></div><div class="ct"><i style="width:'+p+'%"></i></div></div>';}).join('');
 }
+var mMode='gross';
+function mval(st){return mMode==='net'?st.net:st.gross;}
+function mTip(st){return 'Ganhou '+money(st.gross)+' · gastou '+money(st.spent)+' · lucro '+money(st.net);}
 function heatmap(host,md){
   var first=(dateOfKey(md.rows[0].k).getDay()+6)%7,mx=0,tk=todayKey();
-  md.rows.forEach(function(r){if(r.st.has&&r.st.net>mx)mx=r.st.net;});
+  md.rows.forEach(function(r){if(r.st.has&&mval(r.st)>mx)mx=mval(r.st);});
   var h=['seg','ter','qua','qui','sex','sáb','dom'].map(function(w){return '<div class="wd">'+w.charAt(0).toUpperCase()+'</div>';}).join('');
   for(var i=0;i<first;i++)h+='<i></i>';
   md.rows.forEach(function(r){
     var st=r.st,cls='',lab='dia '+r.i+': sem registro';
-    if(st.has){lab='dia '+r.i+': lucro '+money(st.net)+', '+dur(st.ms);if(st.net<=0)cls='ng';else cls='l'+Math.min(4,Math.floor(st.net/mx*5));}
+    if(st.has){lab='dia '+r.i+': '+mTip(st)+', '+dur(st.ms);if(mval(st)<=0)cls='ng';else cls='l'+Math.min(4,Math.floor(mval(st)/mx*5));}
     h+='<button class="'+cls+(r.k===tk?' td':'')+'" data-act="openDay" data-k="'+r.k+'" aria-label="'+esc(lab)+'" title="'+esc(lab)+'">'+r.i+'</button>';
   });
-  host.innerHTML='<div class="hm">'+h+'</div><div class="leg">menos<i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>mais lucro</div>';
+  host.innerHTML='<div class="hm">'+h+'</div><div class="leg">menos<i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>'+(mMode==='net'?'mais lucro':'mais ganhos')+'</div>';
 }
 
 /* ---------- tela: Mês ---------- */
@@ -588,10 +591,11 @@ function renderPainel(){
   h+='<section class="hero2">'+bread(170,'wm')+'<div class="l">Lucro do mês</div><div class="big">'+esc(money(t.net))+'</div><div class="l">Ganhou '+esc(money(t.gross))+' − gastou '+esc(money(t.spent))+'</div><div class="tiles">'+
     tileV('clock','Horas trabalhadas',esc(dur(t.ms)))+tileV('gauge','Valor da hora',t.ph==null?'—':esc(money(t.ph)))+tileV('cal','Dias trabalhados',String(t.days))+tileV('trend','Lucro por dia',t.days?esc(money(t.net/t.days)):'—')+tileV('road','Km rodados',t.km>0?esc(kmf(t.km)):'—')+tileV('gauge','Lucro por km',t.pk==null?'—':esc(money(t.pk)))+'</div></section>';
   h+=breakdownCard(md);
+  h+='<div class="fchips" role="group" aria-label="O que mostrar nos gráficos"><button data-act="mMode" data-m="gross" aria-pressed="'+(mMode==='gross'?'true':'false')+'">Ganhos</button><button data-act="mMode" data-m="net" aria-pressed="'+(mMode==='net'?'true':'false')+'">Lucro (ganhos − gastos)</button></div>';
   h+='<section class="card"><h3>Calendário do mês</h3><div id="c0"></div></section>';
   h+='<section class="card"><h3>Horas trabalhadas por dia</h3><div class="chart" id="c1"></div></section>';
-  h+='<section class="card"><h3>Lucro por dia (R$)</h3><div class="chart" id="c2"></div></section>';
-  h+='<section class="card"><h3>Lucro médio por dia da semana (R$)</h3><div class="chart" id="c3"></div></section>';
+  h+='<section class="card"><h3>'+(mMode==='net'?'Lucro':'Ganhos')+' por dia (R$)</h3><div class="chart" id="c2"></div></section>';
+  h+='<section class="card"><h3>'+(mMode==='net'?'Lucro':'Ganho')+' médio por dia da semana (R$)</h3><div class="chart" id="c3"></div></section>';
   h+='<button class="btn big line" data-act="tab" data-v="dias">Ver dia a dia</button>';
   return h;
 }
@@ -600,10 +604,10 @@ function drawCharts(){
   var wd=['segunda','terça','quarta','quinta','sexta','sábado','domingo'];
   heatmap($('#c0'),md);
   columnChart($('#c1'),md.rows.map(function(r){return {v:r.st.hrs,label:r.i,tl:cap(fShort.format(dateOfKey(r.k))),tv:r.st.ms?dur(r.st.ms)+' trabalhadas':'Sem turno'};}),{color:'--c-hours',tick:function(v){return v+'h';},tick2:function(v){return dur(v*H);},show:show,aria:'Horas trabalhadas por dia do mês'});
-  columnChart($('#c2'),md.rows.map(function(r){return {v:r.st.has?r.st.net:0,label:r.i,tl:cap(fShort.format(dateOfKey(r.k))),tv:r.st.has?'Lucro '+smoney(r.st.net).replace('+',''):'Sem registro'};}),{color:'--c-profit',ml:44,tick:function(v){return String(Math.round(v));},tick2:function(v){return money(v);},show:show,aria:'Lucro por dia do mês'});
+  columnChart($('#c2'),md.rows.map(function(r){return {v:r.st.has?mval(r.st):0,label:r.i,tl:cap(fShort.format(dateOfKey(r.k))),tv:r.st.has?mTip(r.st):'Sem registro'};}),{color:'--c-profit',ml:44,tick:function(v){return String(Math.round(v));},tick2:function(v){return money(v);},show:show,aria:(mMode==='net'?'Lucro':'Ganhos')+' por dia do mês'});
   var acc=[0,0,0,0,0,0,0],cnt=[0,0,0,0,0,0,0];
-  md.rows.forEach(function(r){if(r.st.ms>0||r.st.gross>0){var w=(dateOfKey(r.k).getDay()+6)%7;acc[w]+=r.st.net;cnt[w]++;}});
-  columnChart($('#c3'),wd.map(function(n,i){var a=cnt[i]?acc[i]/cnt[i]:0;return {v:a,label:n.slice(0,3),tl:cap(n),tv:cnt[i]?money(a)+' em média ('+cnt[i]+(cnt[i]===1?' dia':' dias')+')':'Sem dados'};}),{color:'--c-profit',ml:44,h:160,tick:function(v){return String(Math.round(v));},tick2:function(v){return money(v);},show:function(){return true;},aria:'Lucro médio por dia da semana'});
+  md.rows.forEach(function(r){if(r.st.ms>0||r.st.gross>0){var w=(dateOfKey(r.k).getDay()+6)%7;acc[w]+=mval(r.st);cnt[w]++;}});
+  columnChart($('#c3'),wd.map(function(n,i){var a=cnt[i]?acc[i]/cnt[i]:0;return {v:a,label:n.slice(0,3),tl:cap(n),tv:cnt[i]?money(a)+' em média ('+cnt[i]+(cnt[i]===1?' dia':' dias')+')':'Sem dados'};}),{color:'--c-profit',ml:44,h:160,tick:function(v){return String(Math.round(v));},tick2:function(v){return money(v);},show:function(){return true;},aria:(mMode==='net'?'Lucro':'Ganho')+' médio por dia da semana'});
 }
 
 /* ---------- tela: Dias ---------- */
@@ -853,6 +857,7 @@ document.addEventListener('click',function(e){
     case 'addKm':kmSheet(viewKey);break;
     case 'editEntry':{var ek=el.dataset.k||viewKey,dk0=S.days[ek]||EMPTY,arr=el.dataset.type==='earn'?dk0.earnings:dk0.expenses,j=findIn(arr,el.dataset.id);if(j>=0)entrySheet(el.dataset.type,ek,arr[j]);break;}
     case 'addExpTab':entrySheet('exp',todayKey(),null);break;
+    case 'mMode':mMode=el.dataset.m==='net'?'net':'gross';render();break;
     case 'expFilter':expFilter=el.dataset.c||'';render();break;
     case 'delEntry':{
       if(!arm(el,'Toque de novo para apagar'))break;
